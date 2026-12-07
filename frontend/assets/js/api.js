@@ -41,6 +41,12 @@
     getCone(id) {
       return request("/api/cones/" + id);
     },
+    changeGrade(id, grade) {
+      return request("/api/cones/" + id + "/grade", {
+        method: "PATCH",
+        body: JSON.stringify({ sale_grade: grade }),
+      });
+    },
     getTimeline(id) {
       return request("/api/cones/" + id + "/timeline");
     },

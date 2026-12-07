@@ -7,7 +7,13 @@
       async refresh() {
         try {
           const [c, s] = await Promise.all([YarnApi.listCones(), YarnApi.listSlips()]);
-          this.lots = (c.items || []).filter((l) => l.status === "finished" || l.status === "dyed");
+          // 可售筐：只放量产可售且研发本子未登记不可售的批，试样珊瑚不许进。
+          this.lots = (c.items || []).filter(
+            (l) =>
+              (l.status === "finished" || l.status === "dyed" || l.status === "wound") &&
+              l.sale_grade === "mass" &&
+              l.rd_sale_verdict !== "unsellable"
+          );
           this.slips = s.items || [];
         } catch (e) {
           this.err = e.message;
@@ -35,12 +41,13 @@
     template: `
       <div class="panel">
         <div class="panel-head">出库签台</div>
-        <div style="padding:16px;display:flex;gap:12px;flex-wrap:wrap">
+        <div style="padding:16px;display:flex;gap:12px;flex-wrap:wrap;align-items:center">
           <select v-model="lotId" style="padding:8px;border-radius:8px;min-width:220px">
             <option :value="null">选择纱批</option>
             <option v-for="l in lots" :key="l.id" :value="l.id">{{ l.lot_code }} · {{ l.color_name }}</option>
           </select>
           <button class="btn btn-primary" @click="sign">盖出库签</button>
+          <span style="color:var(--muted);font-size:0.85rem">可售筐 {{ lots.length }} 批（试样与研发本子不可售批不入筐）</span>
           <span class="err" v-if="err">{{ err }}</span>
           <span style="color:var(--ok)" v-if="ok">{{ ok }}</span>
         </div>

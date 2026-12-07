@@ -32,9 +32,8 @@ def sign_outbound(
         raise ValueError("纱批不存在")
     if lot.get("colorfast_pending"):
         raise ValueError(colorfast_sample_blocks_outbound.RULE_LABEL)
-    if lot.get("sale_grade") == "sample":
-        sample_yarn_marked_mass_sale.check({"lot_id": lot_id})
-        raise ValueError(sample_yarn_marked_mass_sale.RULE_LABEL)
+    # 出库签服务自己的试样闸：试样身份或研发本子不可售，禁写正式可售行。
+    sample_yarn_marked_mass_sale.enforce({"lot": lot})
     if not lot.get("dye_case_closed"):
         raise ValueError(dye_open_blocks_outbound_release.RULE_LABEL)
     if prefill_twist and twist_value is not None:

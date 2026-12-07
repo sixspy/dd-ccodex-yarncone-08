@@ -20,6 +20,10 @@ class TwistBody(BaseModel):
     twist_cpm: float = Field(gt=0)
 
 
+class GradeBody(BaseModel):
+    sale_grade: str = Field(pattern="^(mass|sample)$")
+
+
 class VatHangBody(BaseModel):
     vat_code: str = Field(min_length=2, max_length=16)
 
@@ -50,7 +54,7 @@ def get_cone(lot_id: int, _user=Depends(require_user)):
     if not lot:
         raise HTTPException(status_code=404, detail="纱批不存在")
     gate = cone_svc.preview_winding_gate(lot_id)
-    return {"lot": lot, "winding_gate": gate}
+    return {"lot": lot, "winding_gate": gate, "rd_notebook": cone_svc.rd_notebook_for(lot)}
 
 
 @router.get("/{lot_id}/timeline")
@@ -70,6 +74,17 @@ def post_meters(lot_id: int, body: MetersBody, request: Request, _user=Depends(r
             lower_meters=body.lower_meters,
             bobbin_aligned=body.bobbin_aligned,
             actor=user["display_name"],
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.patch("/{lot_id}/grade")
+def patch_grade(lot_id: int, body: GradeBody, request: Request, _user=Depends(require_user)):
+    user = require_user(request)
+    try:
+        return cone_svc.change_sale_grade(
+            lot_id, sale_grade=body.sale_grade, actor=user["display_name"]
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc

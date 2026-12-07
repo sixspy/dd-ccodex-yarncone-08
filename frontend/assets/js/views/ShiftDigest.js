@@ -25,7 +25,10 @@
       '<div><h3>在制概况</h3>' +
       '<div class="kv" v-for="(cnt, st) in board.digest.by_status" :key="st">' +
       '<span class="k">{{ st }}</span><span>{{ cnt }} 批</span></div>' +
-      '<p>含水偏高 {{ board.digest.moist_high }} 批 · 色牢待回 {{ board.digest.colorfast_wait }} 批</p></div>' +
+      '<p>含水偏高 {{ board.digest.moist_high }} 批 · 色牢待回 {{ board.digest.colorfast_wait }} 批</p>' +
+      '<p>可售匹数 <strong>{{ board.digest.sellable_count }}</strong> 匹' +
+      '<span v-if="board.digest.sellable_lots.length">（{{ board.digest.sellable_lots.join("、") }}）</span>' +
+      ' · 试样批不计入</p></div>' +
       '<div><h3>待实现裁切（{{ cuts.length }}）</h3>' +
       '<ul style="font-size:0.85rem;max-height:360px;overflow:auto;padding-left:18px">' +
       '<li v-for="c in cuts" :key="c.id">{{ c.label }}</li></ul></div></div></div>',

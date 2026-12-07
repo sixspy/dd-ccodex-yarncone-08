@@ -27,6 +27,7 @@ CREATE TABLE IF NOT EXISTS yarn_lots (
     colorfast_pending INTEGER NOT NULL DEFAULT 1,
     archived INTEGER NOT NULL DEFAULT 0,
     sale_grade TEXT NOT NULL DEFAULT 'mass',
+    rd_sale_verdict TEXT NOT NULL DEFAULT '',
     upper_meters REAL,
     lower_meters REAL,
     meters_txn_id TEXT,
@@ -99,9 +100,18 @@ def session(path: Path | None = None) -> Iterator[sqlite3.Connection]:
         conn.close()
 
 
+def _migrate(conn: sqlite3.Connection) -> None:
+    cols = {r["name"] for r in conn.execute("PRAGMA table_info(yarn_lots)").fetchall()}
+    if "rd_sale_verdict" not in cols:
+        conn.execute(
+            "ALTER TABLE yarn_lots ADD COLUMN rd_sale_verdict TEXT NOT NULL DEFAULT ''"
+        )
+
+
 def init_db(path: Path | None = None) -> None:
     with session(path) as conn:
         conn.executescript(_SCHEMA)
+        _migrate(conn)
 
 
 def utc_now() -> str:

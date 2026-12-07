@@ -9,10 +9,14 @@ from backend.pending_cuts import bobbin_misalign_blocks_meters
 from backend.pending_cuts import finished_missing_dual_stamp
 from backend.pending_cuts import lot_cross_vat_wrong_hang
 from backend.pending_cuts import moisture_over_limit_blocks_winding
+from backend.pending_cuts import sample_yarn_marked_mass_sale
 from backend.pending_cuts import up_down_meters_same_transaction
 
 
 MOISTURE_WINDING_CAP = 7.5
+
+VALID_SALE_GRADES = ("mass", "sample")
+SALE_GRADE_LABELS = {"mass": "量产可售", "sample": "试样"}
 
 
 def list_lots(
@@ -32,7 +36,7 @@ def list_lots(
     where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
     sql = (
         "SELECT id, lot_code, color_name, fiber_blend, target_twist_cpm, moisture_pct, "
-        "colorfast_pending, archived, sale_grade, upper_meters, lower_meters, vat_code, "
+        "colorfast_pending, archived, sale_grade, rd_sale_verdict, upper_meters, lower_meters, vat_code, "
         "dye_case_closed, status, created_at FROM yarn_lots "
         f"{where} ORDER BY created_at DESC LIMIT ?"
     )
@@ -139,6 +143,45 @@ def record_winding_meters(
         "meters_txn_id": txn_id,
         "alignment_stub": alignment_stub,
     }
+
+
+def change_sale_grade(lot_id: int, *, sale_grade: str, actor: str) -> dict[str, Any]:
+    """库页刷色口：改写可售等级（甲口径）。
+
+    可售等级改写与试样身份校验放进同一数据库事务：试样纱则改级失败、
+    整笔回滚，正式可售行不增。只认纱批登记与研发本子上的等级，
+    营业口头说可售不算数（请求体不接受任何越闸字段）。
+    """
+    if sale_grade not in VALID_SALE_GRADES:
+        raise ValueError("未知可售等级")
+    with session() as conn:
+        row = conn.execute("SELECT * FROM yarn_lots WHERE id=?", (lot_id,)).fetchone()
+        lot = row_to_dict(row)
+        if not lot:
+            raise ValueError("纱批不存在")
+        if sale_grade == "mass":
+            sample_yarn_marked_mass_sale.enforce({"lot": lot})
+        conn.execute(
+            "UPDATE yarn_lots SET sale_grade=? WHERE id=?",
+            (sale_grade, lot_id),
+        )
+        append_timeline_event(
+            conn,
+            lot_id,
+            "grade",
+            "可售等级改写",
+            f"库页刷色改为{SALE_GRADE_LABELS[sale_grade]}",
+            actor,
+        )
+    return {"ok": True, "sale_grade": sale_grade}
+
+
+def rd_notebook_for(lot: dict[str, Any] | None) -> dict[str, Any]:
+    """研发本子：详情页可读的不可售结论。"""
+    verdict = (lot or {}).get("rd_sale_verdict") or ""
+    if verdict == "unsellable":
+        return {"verdict": "unsellable", "label": "不可量产可售", "source": "研发本子"}
+    return {"verdict": "none", "label": "研发本子未登记不可售", "source": "研发本子"}
 
 
 def update_twist_point(lot_id: int, twist_cpm: float, actor: str) -> dict[str, Any]:

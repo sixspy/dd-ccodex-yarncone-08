@@ -38,8 +38,8 @@ def load_seed(path: Path | None = None) -> dict[str, Any]:
             created = lot.get("created_at") or utc_now()
             conn.execute(
                 "INSERT INTO yarn_lots(lot_code,color_name,fiber_blend,target_twist_cpm,moisture_pct,"
-                "colorfast_pending,archived,sale_grade,upper_meters,lower_meters,meters_txn_id,vat_code,"
-                "dye_case_closed,status,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                "colorfast_pending,archived,sale_grade,rd_sale_verdict,upper_meters,lower_meters,meters_txn_id,vat_code,"
+                "dye_case_closed,status,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                 (
                     lot["lot_code"],
                     lot["color_name"],
@@ -49,6 +49,7 @@ def load_seed(path: Path | None = None) -> dict[str, Any]:
                     1 if lot.get("colorfast_pending", False) else 0,
                     1 if lot.get("archived", False) else 0,
                     lot.get("sale_grade", "mass"),
+                    lot.get("rd_sale_verdict", ""),
                     lot.get("upper_meters"),
                     lot.get("lower_meters"),
                     lot.get("meters_txn_id"),

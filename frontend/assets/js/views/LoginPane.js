@@ -34,6 +34,9 @@
         <button class="btn btn-primary" style="width:100%" :disabled="loading" @click="submit">
           {{ loading ? '登录中…' : '进入纱批台' }}
         </button>
+        <p style="color:var(--muted);font-size:0.8rem;margin-top:10px">
+          络筒 yarn01 · 营业 sales01 / sales02（口令同工号）；营业账号同样过试样闸
+        </p>
       </div>
     `,
   };

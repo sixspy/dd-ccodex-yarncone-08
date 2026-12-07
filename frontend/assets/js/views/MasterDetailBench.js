@@ -18,6 +18,7 @@
         search: "",
         err: "",
         loading: false,
+        gradeBusy: false,
       };
     },
     computed: {
@@ -34,6 +35,12 @@
     methods: {
       statusText(s) {
         return STATUS_LABEL[s] || s;
+      },
+      gradeText(g) {
+        return { mass: "量产可售", sample: "试样" }[g] || g;
+      },
+      gradeClass(g) {
+        return g === "sample" ? "badge badge-warn" : "badge";
       },
       async refreshList() {
         this.loading = true;
@@ -58,6 +65,21 @@
           this.timeline = (t.events || []).slice().reverse();
         } catch (e) {
           this.err = e.message;
+        }
+      },
+      async brushMass() {
+        // 库页刷色：失败时详情保持原样（不得闪成量产），只显示闸口回执。
+        if (!this.detail || this.gradeBusy) return;
+        this.gradeBusy = true;
+        this.err = "";
+        try {
+          await YarnApi.changeGrade(this.detail.lot.id, "mass");
+          await this.selectLot(this.detail.lot.id);
+          await this.refreshList();
+        } catch (e) {
+          this.err = e.message;
+        } finally {
+          this.gradeBusy = false;
         }
       },
       moistureClass(pct) {
@@ -91,12 +113,21 @@
               <div class="kv">
                 <span class="k">混纺</span><span>{{ detail.lot.fiber_blend }}</span>
                 <span class="k">状态</span><span>{{ statusText(detail.lot.status) }}</span>
+                <span class="k">可售等级</span>
+                <span><span :class="gradeClass(detail.lot.sale_grade)">{{ gradeText(detail.lot.sale_grade) }}</span></span>
+                <span class="k">研发本子</span>
+                <span><span :class="detail.rd_notebook.verdict === 'unsellable' ? 'badge badge-warn' : 'badge'">{{ detail.rd_notebook.label }}</span></span>
                 <span class="k">目标捻度</span><span>{{ detail.lot.target_twist_cpm }} cpm</span>
                 <span class="k">含水</span>
                 <span><span :class="moistureClass(detail.lot.moisture_pct)">{{ detail.lot.moisture_pct }}%</span></span>
                 <span class="k">染缸</span><span>{{ detail.lot.vat_code || '—' }}</span>
                 <span class="k">络筒闸门</span>
                 <span>{{ detail.winding_gate.allowed ? '可上络筒' : detail.winding_gate.reason }}</span>
+              </div>
+              <div style="margin-top:12px" v-if="detail.lot.sale_grade !== 'mass'">
+                <button class="btn btn-primary" :disabled="gradeBusy" @click="brushMass">
+                  {{ gradeBusy ? '刷色中…' : '库页刷色·标量产可售' }}
+                </button>
               </div>
               <p class="err" v-if="err">{{ err }}</p>
             </div>

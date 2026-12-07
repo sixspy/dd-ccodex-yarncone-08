@@ -26,6 +26,9 @@ STAGE_ORDER = [
     "shipped",
 ]
 
+# 可售筐：染毕/已络筒/成品 三态才算可售匹数
+SELLABLE_STAGES = ("dyed", "wound", "finished")
+
 
 def stage_index(status: str) -> int:
     try:
@@ -96,11 +99,21 @@ def bench_digest() -> dict[str, Any]:
         by_status[st] = by_status.get(st, 0) + 1
     moist_high = sum(1 for lot in lots if lot["moisture_pct"] > 7.5)
     colorfast_wait = sum(1 for lot in lots if lot.get("colorfast_pending"))
+    # 班次看板自己的闸：量产等级之外，还要扣掉研发本子不可售的批（试样珊瑚不计）。
+    sellable = [
+        lot
+        for lot in lots
+        if lot.get("sale_grade") == "mass"
+        and (lot.get("rd_sale_verdict") or "") != "unsellable"
+        and lot["status"] in SELLABLE_STAGES
+    ]
     return {
         "total": len(lots),
         "by_status": by_status,
         "moist_high": moist_high,
         "colorfast_wait": colorfast_wait,
+        "sellable_count": len(sellable),
+        "sellable_lots": [lot["lot_code"] for lot in sellable],
     }
 
 

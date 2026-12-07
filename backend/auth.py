@@ -10,25 +10,41 @@ from backend.db import row_to_dict, session
 
 _sessions: dict[str, dict[str, Any]] = {}
 
+# 种子账号：络筒一线 + 两名营业（营业账号同样受试样闸约束，不得绕过）。
+SEED_USERS: list[tuple[str, str, str]] = [
+    (LOGIN_USER, LOGIN_PASS, "络筒一线"),
+    ("sales01", "sales01", "营业·赵"),
+    ("sales02", "sales02", "营业·钱"),
+]
+
 
 def ensure_seed_user() -> None:
     with session() as conn:
-        row = conn.execute("SELECT id FROM users WHERE username=?", (LOGIN_USER,)).fetchone()
-        if row:
-            return
-        conn.execute(
-            "INSERT INTO users(username,password,display_name) VALUES(?,?,?)",
-            (LOGIN_USER, LOGIN_PASS, "络筒一线"),
-        )
+        for username, password, display_name in SEED_USERS:
+            row = conn.execute(
+                "SELECT id FROM users WHERE username=?", (username,)
+            ).fetchone()
+            if row:
+                continue
+            conn.execute(
+                "INSERT INTO users(username,password,display_name) VALUES(?,?,?)",
+                (username, password, display_name),
+            )
 
 
 def login(username: str, password: str, response: Response) -> dict[str, Any]:
-    if username != LOGIN_USER or password != LOGIN_PASS:
+    with session() as conn:
+        row = conn.execute(
+            "SELECT username,password,display_name FROM users WHERE username=?",
+            (username,),
+        ).fetchone()
+    if not row or row["password"] != password:
         raise HTTPException(status_code=401, detail="账号或口令不符")
+    display_name = row["display_name"]
     token = secrets.token_urlsafe(24)
-    _sessions[token] = {"username": username, "display_name": "络筒一线"}
+    _sessions[token] = {"username": row["username"], "display_name": display_name}
     response.set_cookie(SESSION_COOKIE, token, httponly=True, samesite="lax")
-    return {"ok": True, "display_name": "络筒一线"}
+    return {"ok": True, "display_name": display_name}
 
 
 def logout(response: Response) -> dict[str, bool]:

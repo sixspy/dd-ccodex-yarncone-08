@@ -50,7 +50,9 @@
           <label>挂批纱批 ID</label>
           <select v-model="lotPick" style="padding:8px;border-radius:8px">
             <option :value="null">—</option>
-            <option v-for="l in lots" :key="l.id" :value="l.id">{{ l.lot_code }} ({{ l.id }})</option>
+            <option v-for="l in lots" :key="l.id" :value="l.id">
+              {{ l.lot_code }} ({{ l.id }}){{ l.sale_grade === 'sample' ? ' · 试样' : '' }}
+            </option>
           </select>
           <span class="err" v-if="err">{{ err }}</span>
           <span style="color:var(--ok)" v-if="msg">{{ msg }}</span>
@@ -60,7 +62,10 @@
             <strong>{{ v.vat_code }}</strong>
             <div>容量 {{ v.capacity_kg }} kg</div>
             <div>阀反馈 {{ v.valve_feedback_ok ? '正常' : '中断' }}</div>
-            <div v-if="v.occupied_lot">占用 {{ v.occupied_lot.lot_code }}</div>
+            <div v-if="v.occupied_lot">
+              占用 {{ v.occupied_lot.lot_code }}
+              <span class="badge badge-warn" v-if="v.occupied_lot.sale_grade === 'sample'">试样</span>
+            </div>
             <div style="margin-top:10px;display:flex;gap:8px">
               <button class="btn btn-primary" @click="start(v)">开染程</button>
               <button class="btn" style="background:var(--cream-200)" @click="close(v)" v-if="v.occupied_lot_id">结案</button>
